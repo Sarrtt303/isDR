@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DR Predictor - Diabetic Retinopathy Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+        
+        h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+            font-weight: 600;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1rem;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px 20px;
+            margin: 30px 0;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(102, 126, 234, 0.05);
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .upload-area.dragover {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.1);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .upload-text {
+            color: #667eea;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+        
+        .upload-subtext {
+            color: #999;
+            font-size: 0.9rem;
+        }
+        
+        .preview-container {
+            margin: 20px 0;
+            display: none;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .predict-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 20px 0;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        
+        .predict-btn:enabled {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .predict-btn:hover:enabled {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .predict-btn:active:enabled {
+            transform: translateY(0);
+        }
+        
+        .loading {
+            display: none;
+            color: #667eea;
+            margin: 20px 0;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 15px;
+            display: none;
+        }
+        
+        .result.success {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+        }
+        
+        .result.error {
+            background: linear-gradient(135deg, #f44336, #da190b);
+            color: white;
+        }
+        
+        .result h3 {
+            margin-bottom: 10px;
+            font-size: 1.3rem;
+        }
+        
+        .confidence-bar {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            height: 20px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        
+        .error-message {
+            color: #f44336;
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(244, 67, 54, 0.1);
+            border-radius: 10px;
+            border-left: 4px solid #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>DR Predictor</h2>
+        <p class="subtitle">Advanced Diabetic Retinopathy Detection</p>
+        
+        <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-text">📸 Click to upload retinal image</div>
+            <div class="upload-subtext">Or drag and drop your image here<br>Supports JPG, PNG, JPEG</div>
+        </div>
+        
+        <input type="file" id="fileInput" accept="image/*" />
+        
+        <div class="preview-container" id="previewContainer">
+            <img id="previewImage" class="preview-image" alt="Preview" />
+        </div>
+        
+        <button class="predict-btn" id="predictBtn" onclick="uploadImage()">
+            🔍 Analyze Image
+        </button>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div>Analyzing retinal image...</div>
+        </div>
+        
+        <div class="result" id="result">
+            <h3 id="resultText"></h3>
+            <div id="resultDetails"></div>
+            <div class="confidence-bar">
+                <div class="confidence-fill" id="confidenceFill"></div>
+            </div>
+        </div>
+        
+        <div class="error-message" id="errorMessage" style="display: none;"></div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById("fileInput");
+        const uploadArea = document.querySelector(".upload-area");
+        const previewContainer = document.getElementById("previewContainer");
+        const previewImage = document.getElementById("previewImage");
+        const predictBtn = document.getElementById("predictBtn");
+        const loading = document.getElementById("loading");
+        const result = document.getElementById("result");
+        const errorMessage = document.getElementById("errorMessage");
+
+        // File input change handler
+        fileInput.addEventListener("change", handleFileSelect);
+
+        // Drag and drop functionality
+        uploadArea.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            uploadArea.classList.add("dragover");
+        });
+
+        uploadArea.addEventListener("dragleave", () => {
+            uploadArea.classList.remove("dragover");
+        });
+
+        uploadArea.addEventListener("drop", (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove("dragover");
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect();
+            }
+        });
+
+        function handleFileSelect() {
+            hideError();
+            hideResult();
+            
+            if (fileInput.files.length === 0) {
+                hidePreview();
+                return;
+            }
+
+            const file = fileInput.files[0];
+            
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                showError('Please select a valid image file (JPG, PNG, JPEG)');
+                return;
+            }
+            
+            // Validate file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                showError('File size should be less than 10MB');
+                return;
+            }
+
+            showPreview(file);
+            predictBtn.disabled = false;
+        }
+
+        function showPreview(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewContainer.style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function hidePreview() {
+            previewContainer.style.display = "none";
+            predictBtn.disabled = true;
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = "block";
+            result.style.display = "none";
+        }
+
+        function hideError() {
+            errorMessage.style.display = "none";
+        }
+
+        function showResult(prediction, confidence) {
+            const resultText = document.getElementById("resultText");
+            const resultDetails = document.getElementById("resultDetails");
+            const confidenceFill = document.getElementById("confidenceFill");
+            
+            resultText.textContent = `Diagnosis: ${prediction}`;
+            resultDetails.textContent = `Confidence: ${confidence}%`;
+            confidenceFill.style.width = `${confidence}%`;
+            
+            result.className = "result success";
+            result.style.display = "block";
+            errorMessage.style.display = "none";
+        }
+
+        function hideResult() {
+            result.style.display = "none";
+        }
+
+        async function uploadImage() {
+            if (!fileInput.files.length) {
+                showError("Please select an image first.");
+                return;
+            }
+
+            // Show loading state
+            loading.style.display = "block";
+            predictBtn.disabled = true;
+            hideError();
+            hideResult();
+
+            try {
+                const formData = new FormData();
+                formData.append("file", fileInput.files[0]);
+
+                const response = await fetch("http://127.0.0.1:8000/predict", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                if (result.error) {
+                    throw new Error(result.error);
+                }
+
+                showResult(result.class, result.confidence);
+
+            } catch (error) {
+                console.error("Prediction error:", error);
+                let errorMsg = "Failed to analyze image. ";
+                
+                if (error.message.includes('fetch')) {
+                    errorMsg += "Please make sure the backend server is running on port 8000.";
+                } else {
+                    errorMsg += error.message;
+                }
+                
+                showError(errorMsg);
+            } finally {
+                // Hide loading state
+                loading.style.display = "none";
+                predictBtn.disabled = false;
+            }
+        }
+
+        // Initialize
+        hidePreview();
+    </script>
+</body>
+</html>
